@@ -1,4 +1,3 @@
-
 try
     graphics_toolkit('gnuplot');
 catch
@@ -52,23 +51,19 @@ raw_data = {
     #'Warmth', 834.6048656, 900, 0.2;
     #'Water Walking', 834.8948656, 600, 0.2;
     #'Wrath', 857.0048656, 240, 0.2;
-    'Golden Delight', 74639, 2880, 0.5;
+    'Golden Delight', 89461.84, 2880, 0.5;
+    'Flask of Ichor', 108510.970, 1200, 0.2
     #'Sake', 2.8, 240, 0.2;
-    'Super Mana Potion', 114827.400, 10, 0.2;
+    #'Super Mana Potion', 114827.400, 10, 0.2;
 };
 
 num_procs = size(raw_data, 1);
 E_j = E_total / num_procs;
 
-A_arr = cell2mat(raw_data(:, 2));
-T_arr = cell2mat(raw_data(:, 3));
-urgency = A_arr ./ T_arr;
-[~, sort_idx] = sort(urgency);
-
-sorted_names = raw_data(sort_idx, 1);
-s_A = cell2mat(raw_data(sort_idx, 2));
-s_T = cell2mat(raw_data(sort_idx, 3));
-s_p = cell2mat(raw_data(sort_idx, 4));
+item_names = raw_data(:, 1);
+s_A = cell2mat(raw_data(:, 2));
+s_T = cell2mat(raw_data(:, 3));
+s_p = cell2mat(raw_data(:, 4));
 
 mi_final = zeros(num_procs, 1);
 ti_final = zeros(num_procs, 1);
@@ -95,16 +90,22 @@ for j = 1:num_procs
     ti_final(j) = cur_t;
 end
 
-fprintf('Generating Plot...\n');
+fprintf('Generating Plot and Capturing Peak States...\n');
 t_plot = 0:interval:(cur_t + 5000);
 m_plot = zeros(size(t_plot));
 m_current_states = zeros(num_procs, 1);
 t_last_fed = zeros(num_procs, 1);
+
+absolute_peak_mass = -inf;
+t_peak = 0;
+mass_contributions_at_peak = zeros(num_procs, 1);
+
 current_item = 1;
 boluses_eaten = 0;
 
 for i = 1:length(t_plot)
     t = t_plot(i);
+
     if current_item <= num_procs && t > 0
         j = current_item;
         A = s_A(j); T = s_T(j); p = s_p(j);
@@ -120,54 +121,46 @@ for i = 1:length(t_plot)
     end
 
     sum_m = 0;
+    temp_contributions = zeros(num_procs, 1);
     for j = 1:num_procs
         if t_last_fed(j) > 0
             T = s_T(j); p = s_p(j);
-            df_total = max(0, (t_last_fed(j) + T - t) / T);
-            if df_total > 0
-                val = (E_j^(1-p) + (m_current_states(j)^(1-p) - E_j^(1-p)) * df_total)^(1/(1-p));
-                sum_m += real(val);
+            df_inst = max(0, (t_last_fed(j) + T - t) / T);
+            if df_inst > 0
+                val = (E_j^(1-p) + (m_current_states(j)^(1-p) - E_j^(1-p)) * df_inst)^(1/(1-p));
+                temp_contributions(j) = real(val);
             else
-                sum_m += E_j;
+                temp_contributions(j) = E_j;
             end
+            sum_m += temp_contributions(j);
         end
     end
     m_plot(i) = sum_m;
-end
 
-[absolute_peak_mass, peak_idx] = max(m_plot);
-t_peak = t_plot(peak_idx);
-mass_contributions = zeros(num_procs, 1);
-
-for j = 1:num_procs
-    if t_last_fed(j) > 0
-        T = s_T(j); p = s_p(j);
-        df_peak = max(0, (t_last_fed(j) + T - t_peak) / T);
-        if df_peak > 0
-            mass_contributions(j) = (E_j^(1-p) + (m_current_states(j)^(1-p) - E_j^(1-p)) * df_peak)^(1/(1-p));
-        else
-            mass_contributions(j) = E_j;
-        end
+    if sum_m > absolute_peak_mass
+        absolute_peak_mass = sum_m;
+        t_peak = t;
+        mass_contributions_at_peak = temp_contributions;
     end
 end
 
-filename = 'Terraria_Parallel_Metabolization.txt';
+filename = 'Terraria_Parallel_Metabolization_Fixed.txt';
 fid = fopen(filename, 'w');
 header = sprintf('\n================================================================================\n');
-header = [header, sprintf('                 OPTIMAL CONSUMPTION ORDER               \n')];
+header = [header, sprintf('                 REAL-TIME PEAK ANALYSIS               \n')];
 header = [header, sprintf('================================================================================\n')];
 header = [header, sprintf('%-6s | %-25s | %-12s | %-18s\n', 'Order', 'Item', 'Count', 'Mass at Peak')];
 header = [header, sprintf('--------------------------------------------------------------------------------\n')];
 fprintf(1, '%s', header); fprintf(fid, '%s', header);
 
 for j = 1:num_procs
-    line_str = sprintf(' #%-4d | %-25s | %-12d | %-18.2f\n', j, sorted_names{j}, n_counts(j), mass_contributions(j));
+    line_str = sprintf(' #%-4d | %-25s | %-12d | %-18.2f\n', j, item_names{j}, n_counts(j), mass_contributions_at_peak(j));
     fprintf(1, '%s', line_str); fprintf(fid, '%s', line_str);
 end
 
 footer = sprintf('--------------------------------------------------------------------------------\n');
-footer = [footer, sprintf('PEAK MASS: %.2f\n', absolute_peak_mass)];
-footer = [footer, sprintf('TIME OF PEAK: %.2f seconds\n', t_peak)];
+footer = [footer, sprintf('TOTAL PEAK MASS: %.2f\n', absolute_peak_mass)];
+footer = [footer, sprintf('TIME OF PEAK:    %.2f seconds\n', t_peak)];
 footer = [footer, sprintf('================================================================================\n')];
 fprintf(1, '%s', footer); fprintf(fid, '%s', footer);
 fclose(fid);
@@ -175,4 +168,4 @@ fclose(fid);
 figure; plot(t_plot, m_plot, 'r', 'LineWidth', 2);
 grid on; title('Terrarian Parallel Metabolization');
 xlabel('Time (s)'); ylabel('Total Mass (lbm)');
-fprintf('Success! Data saved to %s\n', filename);
+fprintf('Success! Fixed data saved to %s\n', filename);

@@ -1,7 +1,6 @@
-import math, decimal
+import math, decimal, itertools, functools
 
 RULES = {
-# ---------- "How Does the Universe Work?" Changes ----------
   # How do "Endless" items work?
   # 0 = Self replication / Pocket dimension / Portal,
   # 1 = Infinite mass
@@ -29,14 +28,12 @@ RULES = {
   # 1 = The weight of rocks plus their mana
   # 2 = The weight of cosmic stars their size
   # 3 = The weight of condensed cosmic stars
-  'fallenstars' : 0,
+  'fallenstars' : 1,
 
   # How much do platinum coins weigh?
   # 0 = The weight of their volume in platinum
   # 1 = The weight of 1 million copper coins
   'platinumcoins' : 1,
-
-# ---------- "What Counts as Lifting?" Changes ----------
 
   # Do extra inventory items count towards carry weight?
   # 0 = No
@@ -44,11 +41,16 @@ RULES = {
   # 2 = All of them
   'extrainventoryitems' : 0,
 
-  # DO consumables add weight?
+  # Do consumables add weight?
   # 0 = No
   # 1 = Only once each
   # 2 = Yes
   'potions' : 2,
+
+  # How do music boxes transform?
+  # 0 = Idk, magic?
+  # 1 = They hold all needed components at all times
+  'musicbox' : 0,
 
   # What about all these things?
   # 0 = No
@@ -103,16 +105,21 @@ PLATINUM_GREAVES = num('177,391.538695')
 GOLD_HELMET = num('127,827.7951')
 GOLD_CHAINMAIL = num('191,741.6926')
 GOLD_GREAVES = num('159,784.7438')
+CAPRICORN_HELMET_BASE = num('11,880')
+CAPRICORN_CHESTPLATE_BASE = num('1.45')
+CAPRICORN_TAIL_BASE = num('1.45')
 
 SHIFTING_PEARLSANDS_DYE = num('8,000')
 WATER_BOTTLE = num('825.4048656')
 
 DESERT_FOSSIL = num('1,280')
 
-FRIENDLY_BOULDER = num('8,640')
+BOULDER = num('8,640')
+FRIENDLY_BOULDER = BOULDER
 FAIRY_BELL = num('2,252')
 TERRA_FART_KART = num('92,815.5')
 DRILL_CONTAINMENT_UNIT = num('370,976.187996')
+SLASHERS_MYSTERIOUS_SKULL_BASE = num('26,353')
 RUBY_HOOK = num('2,273.31668493')
 LUNAR_HOOK_FULL = num('52,620,000,000,000,000,000,000,000,000,000,000')
 LUNAR_HOOK_GALAXY = num('39,465,000,000,000,000,000,000,000,000,000,000,000,000,000')
@@ -125,15 +132,13 @@ DEMON_HEART = num('109,807.5')
 ARTISAN_LOAF = num('3')
 AMBROSIA = num('5')
 GALAXY_PEARL = num('2.4')
-GUMMY_WORM = num('74,639')
+GUMMY_WORM = num('89,462')
 MINECRAFT_UPGRADE_KIT = num('500')
 
-PARALLEL_METABOLIZATION_STAR_MANA = num('379,542,692.60')
-PARALLEL_METABOLIZATION_METEORITE = num('379,585,643.21')
-PARALLEL_METABOLIZATION_STAR_SMALL = num('379,542,763.83')
+PARALLEL_METABOLIZATION = num('46,3591,393.16')
 PARALLEL_METABOLIZATION_STAR_FULL = num('49,688,675,562,250,057,865,194,752,704,512')
 SUPER_MANA_POTION_BASE = num('114,477.4')
-GOLDEN_DELIGHT = num('74,639')
+GOLDEN_DELIGHT = num('89,462')
 
 MANA = num('228.8')
 GRAVITY = num('5.60699096044')
@@ -157,18 +162,22 @@ ACCESSORY = {
 }
 
 ACCESSORY_MANA = {
-   'Band of Starpower': num('0'), # only the weight of the mana crystal used to make it
+   'Band of Starpower': num('0'), 
    'Mana Regeneration Band': num('0.2'),
    'Magic Cuffs': num('0.5'),
    'Celestial Cuffs': num('20.5'),
+}
+
+ACCESSORY_MUSIC_BOX = {
+   'Music Box (Journeys Beginning)': num('223,200'),
+   'Music Box (Title)': num('223,200'),
+   'Music Box (Alt Title)': num('93,000'),
 }
 
 POTIONS = {
   'Flask of Ichor' : num('108,510.9698656'),
   'Gravitation' : num('7,325.3248656'),
   'Featherfall' : num('7,322.7248656'),
-  'Mana Regeneration' : num('6,076.3048656'),
-  'Magic Power' : num('6,076.2048656'),
   'Spelunker (Platinum Ore)' : num('5,266.225'),
   'Ironskin (Lead Ore)' : num('3,159.8648656'),
   'Obsidian Skin' : num('2,029.5948656'),
@@ -176,11 +185,11 @@ POTIONS = {
   'Swiftness' : num('1,274.0248656'),
   'Thorns' : num('1,274.0048656'),
   'Torch God\'s Flavor' : num('1,181.0048656'),
-  'Gills' : num('1,164.3948656'),
-  'Sonar' : num('1,164.3948656'),
+  'Gills' : num('1,618.8948656'),
+  'Sonar' : num('1,618.8948656'),
   'Inferno' : num('1,011.1048656'),
   'Calming' : num('1,008.7048656'),
-  'Mining' : num('996.8148656'),
+  'Mining' : num('1,044.8668656'),
   'Summoning' : num('911.6048656'),
   'Love' : num('891.3048656'),
   'Archery' : num('874.7648656'),
@@ -197,17 +206,33 @@ POTIONS = {
   'Rage' : num('829.5048656'),
   'Crate' : num('828.7948656'),
   'Flipper' : num('828.7948656'),
-  'Titan' : num('828.6748656'),
+  'Titan' : num('1787.9048656'),
   'Regeneration' : num('828.4048656'),
-  'Shine' : num('828.3948656'),
   'Builder' : num('828.1248656'),
   'Dangersense' : num('827.3148656'),
   'Night Owl' : num('826.7248656'),
   'Battle (Vertebra)' : num('826.3548656'),
   'Invisibility' : num('826.2248656'),
   'Stink' : num('826.0048656'),
+  'Shine' : num('954.1048656'),
   'Sake' : num('2.8')
 }
+MANA_REGENERATION_BASE = num('826.305')
+MAGIC_POWER_BASE = num('826.205')
+
+@functools.cache
+def get_pareto(items, k):
+    if k == 0: return [(0, 0)]
+    combos = list(itertools.combinations(items, k))
+    res = [(sum(x[0] for x in c), sum(x[1] for x in c)) for c in combos]
+    res.sort(key=lambda x: (-x[0], -x[1]))
+    pareto = []
+    max_m = -1
+    for w, m in res:
+        if m > max_m:
+            pareto.append((w, m))
+            max_m = m
+    return pareto
 
 def total(rules = RULES):
     if rules['endless']: return math.inf
@@ -220,17 +245,23 @@ def total(rules = RULES):
         case _: fallen_star = MANA * 4
     mana_capacity = (fallen_star / 4) if rules['manamass'] else 0
     super_mana_potion = SUPER_MANA_POTION_BASE + fallen_star
-    mana_accessories = {new_mass: old_mass + (mana_capacity * 20) for new_mass, old_mass in ACCESSORY_MANA.items()}
+    magic_power_potion = MAGIC_POWER_BASE + fallen_star
+    mana_regeneration_potion = MANA_REGENERATION_BASE + fallen_star
+    rainbow_boulder = BOULDER + 20*fallen_star
+    capricorn_helmet = CAPRICORN_HELMET_BASE + 5*fallen_star
+    capricorn_chestplate = CAPRICORN_CHESTPLATE_BASE + 5*fallen_star
+    capricorn_tail = CAPRICORN_TAIL_BASE + 5*fallen_star
+    slashers_mysterious_skull = SLASHERS_MYSTERIOUS_SKULL_BASE + 5*fallen_star
 
     nebula_fragment = 0
     vortex_fragment = 0
     match rules['lunarfragments']:
         case 3:
-                nebula_fragment = NEBULA_FRAGMENT_GALAXY
-                vortex_fragment = VORTEX_FRAGMENT_FULL
+            nebula_fragment = NEBULA_FRAGMENT_GALAXY
+            vortex_fragment = VORTEX_FRAGMENT_FULL
         case 2:
-                nebula_fragment = NEBULA_FRAGMENT_FULL
-                vortex_fragment = VORTEX_FRAGMENT_FULL
+            nebula_fragment = NEBULA_FRAGMENT_FULL
+            vortex_fragment = VORTEX_FRAGMENT_FULL
     
     nebula_helmet = nebula_fragment*10 + LUMINITE_BAR*8
     nebula_breastplate = nebula_fragment*20 + LUMINITE_BAR*16
@@ -239,84 +270,113 @@ def total(rules = RULES):
     vortex_breastplate = vortex_fragment*20 + LUMINITE_BAR*16
     vortex_leggings = vortex_fragment*15 + LUMINITE_BAR*12
 
-    platinum_coin = PLATINUM_COIN_CRAFT if rules['platinumcoins'] else PLATINUM_COIN
-    desert_fossil = DESERT_FOSSIL + 11*platinum_coin
-    dye = max(SHIFTING_PEARLSANDS_DYE, WATER_BOTTLE + 10*nebula_fragment)
+    desert_fossil = DESERT_FOSSIL
+    match rules['platinumcoins']:
+        case 0: desert_fossil += 11*PLATINUM_COIN
+        case 1: desert_fossil += 11*PLATINUM_COIN_CRAFT
+
+    dye = max(SHIFTING_PEARLSANDS_DYE, WATER_BOTTLE + 10 * nebula_fragment)
 
     inv = 0
-    slot_count = 50*rules['maininventory'] + rules['cursorslot'] + rules['trashslot']
-    slot_count += 39*(2*rules['extrainventoryitems'])
+    slot_count = 50*(min(1,rules['maininventory'])) + rules['cursorslot'] + rules['trashslot']
+    slot_count += 39*min(4, 2*rules['extrainventoryitems'])
     if slot_count > 0:
         if rules['portalgun']:
             slot_count -= 1
             inv += 10
-        main_item = max(nebula_breastplate, ENDLESS_QUIVER, desert_fossil)
+        main_item = max(nebula_breastplate, ENDLESS_QUIVER, desert_fossil, rainbow_boulder)
         inv += main_item * 9999 * slot_count
 
-    if rules['ammo']: inv += max(fallen_star, ENDLESS_QUIVER) * 4 * 9999
-    if rules['coins']: inv += platinum_coin * 4 * 9999
+    if rules['ammo']:
+        ammo = max(fallen_star, ENDLESS_QUIVER)
+        ammo *= 4 * 9999
+        inv += ammo
 
-    helmets = {nebula_helmet, vortex_helmet, PLATINUM_HELMET, GOLD_HELMET, HALLOWED_HEADGEAR + (100*mana_capacity), TITANIUM_HEADGEAR + (100*mana_capacity)}
-    shirts = {nebula_breastplate, vortex_breastplate, PLATINUM_CHAINMAIL, GOLD_CHAINMAIL, DIAMOND_ROBE + (80 * mana_capacity), RUBY_ROBE + (60*mana_capacity)}
-    pants = {nebula_leggings, vortex_leggings, PLATINUM_GREAVES, GOLD_GREAVES, FORBIDDEN_TREADS + (40*mana_capacity)}
-    
-    loadouts = 0
+    if rules['coins']:
+        coins = PLATINUM_COIN_CRAFT if rules['platinumcoins'] else PLATINUM_COIN
+        coins *= 4 * 9999
+        inv += coins
+
+    helmets_data = [(nebula_helmet, 0), (vortex_helmet, 0), (PLATINUM_HELMET, 0), (GOLD_HELMET, 0), (HALLOWED_HEADGEAR, 100), (HALLOWED_HEADGEAR, 100),(TITANIUM_HEADGEAR, 100), (capricorn_helmet, 0)]
+    shirts_data = [(nebula_breastplate, 0), (vortex_breastplate, 0), (PLATINUM_CHAINMAIL, 0), (GOLD_CHAINMAIL, 0), (DIAMOND_ROBE, 80), (RUBY_ROBE, 60), (capricorn_chestplate, 0)]
+    pants_data = [(nebula_leggings, 0), (vortex_leggings, 0), (PLATINUM_GREAVES, 0), (GOLD_GREAVES, 0), (FORBIDDEN_TREADS, 40), (capricorn_tail, 0)]
+
     armour_count = rules['armour'] + rules['vanityarmour']
-    if(armour_count >= 2):
-        loadouts += sorted(helmets)[-2]
-        loadouts += sorted(shirts)[-2]
-        loadouts += sorted(pants)[-2]
-    if(armour_count >= 1):
-        loadouts += max(helmets)
-        loadouts += max(shirts)
-        loadouts += max(pants)
+    helmets_pareto = get_pareto(tuple(helmets_data), min(armour_count, len(helmets_data)))
+    shirts_pareto = get_pareto(tuple(shirts_data), min(armour_count, len(shirts_data)))
+    pants_pareto = get_pareto(tuple(pants_data), min(armour_count, len(pants_data)))
 
-    accessory_slots = (rules['accessories'] + rules['vanityaccessories']) * 7
-    if accessory_slots > 0:
-        accessories = ACCESSORY | mana_accessories
-        loadouts += sum(sorted(accessories.values(), reverse=True)[:accessory_slots]) + ((mana_capacity * 20) * accessory_slots)
+    active_slots = rules['accessories'] * 7
+    vanity_slots = rules['vanityaccessories'] * 7
+
+    accessories = list(ACCESSORY.values()) + (list(ACCESSORY_MUSIC_BOX.values()) if rules['musicbox'] else [])
     
-    if rules['dyes']:
-        dye_count = 3 * min(1, rules['armour'] + rules['vanityarmour'])
-        dye_count += 7 * min(1, rules['accessories'] + rules['vanityaccessories'])
-        loadouts += dye_count * dye
+    active_data = tuple([(v, 20) for v in accessories] + [(v, 40) for v in ACCESSORY_MANA.values()])
+    active_pareto = get_pareto(active_data, min(active_slots, len(active_data)))
+
+    vanity_data = tuple([(v, 0) for v in accessories] + [(v, 0) for v in ACCESSORY_MANA.values()])
+    vanity_pareto = get_pareto(vanity_data, min(vanity_slots, len(vanity_data)))
+
+    max_loadout_weight = 0
+    for hw, hm in helmets_pareto:
+        for sw, sm in shirts_pareto:
+            for pw, pm in pants_pareto:
+                for aw, am in active_pareto:
+                    for vw, vm in vanity_pareto:
+                        base_w = hw + sw + pw + aw + vw
+                        if rules['dyes']:
+                            dye_count = 3 * min(1, rules['armour'] + rules['vanityarmour'])
+                            dye_count += 7 * (rules['accessories'] + rules['vanityaccessories'])
+                            base_w += dye_count * dye
+                    
+                        if rules['loadouts']: 
+                            base_w *= 3
+                    
+                        mana_bonus = hm + sm + pm + am
+                        if rules['manamass']:
+                            mana_bonus += 20 # Clairvoyance
     
-    if rules['loadouts']: loadouts *= 3
-    
+                        total_w = base_w + (min(200, mana_bonus) * mana_capacity)
+                        if total_w > max_loadout_weight:
+                            max_loadout_weight = total_w
+
+    loadouts = max_loadout_weight
+
     misc_tools = 0
     if rules['misctools']:
-        misc_tools = FRIENDLY_BOULDER + FAIRY_BELL + TERRA_FART_KART + DRILL_CONTAINMENT_UNIT
+        misc_tools = FRIENDLY_BOULDER + FAIRY_BELL + TERRA_FART_KART
         match rules['lunarfragments']:
             case 3: misc_tools += LUNAR_HOOK_GALAXY
             case 2: misc_tools += LUNAR_HOOK_FULL
             case _: misc_tools += RUBY_HOOK
+        misc_tools += max(slashers_mysterious_skull, DRILL_CONTAINMENT_UNIT)
         if rules['dyes']: misc_tools += dye * 5
 
     buffs = 0
     buff_slots = 44
     if rules['manamass']:
-        buffs += (mana_capacity * 20) #CLAIRVOYANCE
-        buff_slots -=1
+        buff_slots -=1 #Clairvoyance
     if rules['potions']:
         if rules['potions'] > 1:
             buff_slots -= 2
             match rules['fallenstars']:
-                case 0: buffs += PARALLEL_METABOLIZATION_STAR_MANA
-                case 1: buffs += PARALLEL_METABOLIZATION_METEORITE
-                case 2: buffs += PARALLEL_METABOLIZATION_STAR_SMALL
                 case 3: buffs += PARALLEL_METABOLIZATION_STAR_FULL
+                case _: buffs += PARALLEL_METABOLIZATION
         else:
             buff_slots -= 2
             buffs += super_mana_potion + GOLDEN_DELIGHT
-        buffs += sum(sorted(POTIONS.values(), reverse=True)[:buff_slots])
+        potions = POTIONS.copy()
+        potions['Magic Power'] = magic_power_potion
+        potions['Mana Regeneration'] = mana_regeneration_potion
+        buffs += sum(sorted(potions.values(), reverse=True)[:buff_slots])
         buff_slots = 0
     if buff_slots > 0 and rules['itemsonhead']: buffs += BIRD_FRIEND * 3
 
     permanent_boosters = 0
     if rules['permanentboosters']:
-        permanent_boosters += 16 * LIFE_CRYSTAL # 15 + Vital Crystal
-        permanent_boosters += 10 * (5 * fallen_star) # 9 + Arcane Crystal
-        permanent_boosters += 21 * LIFE_FRUIT # 20 + Aegis Fruit
+        permanent_boosters += 16 * LIFE_CRYSTAL
+        permanent_boosters += 10 * (5 * fallen_star) 
+        permanent_boosters += 21 * LIFE_FRUIT
         permanent_boosters += ARTISAN_LOAF + AMBROSIA + GUMMY_WORM + GALAXY_PEARL + DEMON_HEART + MINECRAFT_UPGRADE_KIT
 
     gravity = GRAVITY * (4 if rules['portalgun'] else 1)
