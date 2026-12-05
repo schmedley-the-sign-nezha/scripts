@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark light">
+  <script>
+    try {
+      const savedTheme = localStorage.getItem("steve-calc-theme");
+      document.querySelector('meta[name="color-scheme"]').content = savedTheme === "light" ? "light" : "dark";
+    } catch {
+      document.querySelector('meta[name="color-scheme"]').content = "dark";
+    }
+  </script>
+  <title>How Strong Is Steve? — Minecraft Force &amp; Energy Calculator</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <script defer src="js/presets.js"></script>
+  <script defer src="js/decimal.js"></script>
+  <script defer src="js/calculator.js"></script>
+  <script defer src="js/schema.js"></script>
+  <script defer src="js/app.js"></script>
+</head>
+<body>
+  <div class="container">
+    <header class="site-header">
+      <div class="brand-block">
+        <h1>How Strong Is Steve?</h1>
+        <p class="subtitle">
+          Calculate Steve's maximum lifting force &amp; kinetic attack energies across all 61 rulings.
+        </p>
+      </div>
+
+      <div class="header-actions">
+        <span id="share-feedback" class="toast-status" aria-live="polite"></span>
+        <button type="button" id="share-link-btn">Copy Share Link</button>
+        <button type="button" id="theme-toggle-btn">Light theme</button>
+      </div>
+    </header>
+
+    <section class="presets-bar" aria-label="Presets and Seed">
+      <div class="presets-top-row">
+        <div class="preset-buttons" id="preset-buttons">
+          <!-- Populated dynamically from js/presets.js -->
+        </div>
+        <div class="diff-status">
+          <span class="badge" id="modified-badge">Default rulings active</span>
+          <button type="button" id="reset-btn" hidden>Reset</button>
+        </div>
+      </div>
+
+      <div class="seed-row">
+        <label for="seed-input" class="seed-label">Seed:</label>
+        <input
+          type="text"
+          id="seed-input"
+          class="seed-input"
+          spellcheck="false"
+          aria-describedby="seed-status"
+        >
+        <button type="button" id="copy-seed-btn">Copy Seed</button>
+        <span id="seed-status" class="seed-status" aria-live="polite">Paste any seed or URL to load all 61 rulings</span>
+      </div>
+    </section>
+
+    <main class="workspace-grid">
+      <!-- Left Column: Interactive Rulings -->
+      <section aria-labelledby="rules-heading">
+        <div class="rules-toolbar">
+          <h2 id="rules-heading" style="margin:0; font-size:1.15rem;">Rulings (61 Parameters)</h2>
+          <search>
+            <input type="search" id="rule-search" class="search-input" placeholder="Filter rules (e.g. shulker, netherite, wormhole, xp) …" aria-label="Filter rules">
+          </search>
+          <button type="button" id="toggle-sections-btn" aria-expanded="true">Collapse all</button>
+        </div>
+
+        <div class="rules-accordion" id="rules-container">
+          <!-- Populated dynamically from js/schema.js & js/app.js -->
+        </div>
+      </section>
+
+      <!-- Right Column: Sticky Live Results -->
+      <aside class="results-column" aria-label="Calculation results">
+        <section class="card hero-card" id="hero-card" aria-live="polite">
+          <p class="section-eyebrow">Maximum Lifting Force</p>
+          <div class="big-force" id="out-si-newtons">—</div>
+          <p class="force-subnote" id="out-force-subnote"></p>
+
+          <div id="finite-metrics">
+            <div class="metrics-grid">
+              <div class="metric-box full-span">
+                <span class="metric-label">Kilogram-force (kgf — exact)</span>
+                <div class="metric-value" id="out-kgf">—</div>
+              </div>
+              <div class="metric-box">
+                <span class="metric-label">Pound-force (lbf)</span>
+                <div class="metric-value" id="out-lbf">—</div>
+              </div>
+              <div class="metric-box">
+                <span class="metric-label">Counted Mass (kg)</span>
+                <div class="metric-value" id="out-mass-si">—</div>
+              </div>
+              <div class="metric-box full-span">
+                <span class="metric-label">🚗 2005 Hyundai Elantras (1,196 kgf each)</span>
+                <div class="metric-value" id="out-elantras">—</div>
+              </div>
+            </div>
+
+            <div class="cosmic-banner" id="out-cosmic"></div>
+          </div>
+
+          <div id="nonfinite-panel" hidden>
+            <p id="nonfinite-desc" style="margin:0.25rem 0 0.5rem; font-size:0.94rem;"></p>
+            <ul class="trigger-list" id="nonfinite-triggers"></ul>
+          </div>
+        </section>
+
+        <section class="card" id="breakdown-card">
+          <h2>Intermediate Masses</h2>
+          <div class="metrics-grid">
+            <div class="metric-box">
+              <span class="metric-label">Inventory Mass</span>
+              <div class="metric-value" id="out-inv-mass">—</div>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Total Player Mass</span>
+              <div class="metric-value" id="out-player-mass">—</div>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Equipped Llama</span>
+              <div class="metric-value" id="out-llama-mass">—</div>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Heaviest Stack</span>
+              <div class="metric-value" id="out-stack-mass">—</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" id="attacks-card">
+          <p class="section-eyebrow">Kinetic Energy (Joules)</p>
+          <h2>Steve's 11 Signature Attacks</h2>
+          <ul class="attacks-list" id="attacks-list"></ul>
+        </section>
+
+        <details class="rule-section" id="raw-details">
+          <summary>Original craf.py Console Output</summary>
+          <div class="section-body">
+            <div class="console-header">
+              <span class="rule-key" id="console-caption">Exact text output of output_totals(total(RULES))</span>
+              <button type="button" id="copy-raw-btn">Copy</button>
+            </div>
+            <pre class="console-output" id="raw-output" role="region" aria-labelledby="console-caption" tabindex="0"><code></code></pre>
+          </div>
+        </details>
+      </aside>
+    </main>
+
+    <footer class="site-footer">
+      <span>Ported from <code>craf.py</code> (100 significant decimal digits, <code>ROUND_HALF_EVEN</code>).</span>
+      <span>Minecraft gravity factor: <code>3.2623798107 kgf/kg</code> (~32 m/s²).</span>
+    </footer>
+  </div>
+</body>
+</html>
